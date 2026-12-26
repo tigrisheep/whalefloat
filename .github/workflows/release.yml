@@ -105,22 +105,36 @@ jobs:
           set -euo pipefail
           V="${{ steps.ver.outputs.app }}"
           TAG="$GITHUB_REF_NAME"
+          # 不依赖另一个作业先建 Release：先查再建，已存在就只补传附件
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "dist/WhaleFloat-${V}.dmg" dist/WhaleFloat.dmg \
+              "dist/dsh-whalefloat-helper-${V}.tgz" \
+              --clobber
+            exit 0
+          fi
           # 不用 bash 数组：macOS runner 的 /bin/bash 仍是 3.2，空数组 + set -u 会报错
           EXTRA=""
           case "$V" in *-*) EXTRA="--prerelease" ;; esac
           NOTES="--generate-notes"
           if [ -f "docs/releases/${TAG}.md" ]; then NOTES="--notes-file docs/releases/${TAG}.md"; fi
-          gh release create "$TAG" \
+          if ! gh release create "$TAG" \
             "dist/WhaleFloat-${V}.dmg" dist/WhaleFloat.dmg \
             "dist/dsh-whalefloat-helper-${V}.tgz" \
             --title "WhaleFloat ${V}" \
-            --verify-tag $EXTRA $NOTES
+            --verify-tag $EXTRA $NOTES; then
+            # 可能被并行的 windows 作业抢先建好了：补传即可
+            gh release upload "$TAG" \
+              "dist/WhaleFloat-${V}.dmg" dist/WhaleFloat.dmg \
+              "dist/dsh-whalefloat-helper-${V}.tgz" \
+              --clobber
+          fi
 
   windows:
-    # Win32 预览版：编 Rust 托盘程序，跑 --selftest，再把 exe 追加到同一个 Release。
-    # needs: macos —— 等 macos 作业把 Release 建好再上传附件，避免两个作业抢建 Release。
+    # Win32 预览版：编 Rust 托盘程序，跑 --selftest，再把 exe 写进同一个 Release。
+    # 不依赖 macos 作业：macOS runner 排队久时 Windows 产物也能先发出去。
+    # 两个作业都可能创建 Release：先查再建，冲突时退回 --clobber 上传。
     runs-on: windows-latest
-    needs: macos
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -168,4 +182,22 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$env:GITHUB_REF_NAME" "dist/WhaleFloatWin-$env:VER.exe" dist/WhaleFloatWin.exe --clobber
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $ver = $env:VER
+          $files = @("dist/WhaleFloatWin-$ver.exe", "dist/WhaleFloatWin.exe")
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            $notesFile = "docs/releases/$tag.md"
+            $ghArgs = @('release', 'create', $tag, '--title', "WhaleFloat $ver", '--verify-tag')
+            if ($ver -match '-') { $ghArgs += '--prerelease' }
+            if (Test-Path $notesFile) { $ghArgs += @('--notes-file', $notesFile) } else { $ghArgs += '--generate-notes' }
+            gh @ghArgs
+            if ($LASTEXITCODE -ne 0) {
+              # 可能被并行的 macos 作业抢先建好了：确认存在后继续
+              gh release view $tag *> $null
+              if ($LASTEXITCODE -ne 0) { throw "gh release create failed for $tag" }
+            }
+          }
+          gh release upload $tag @files --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload failed for $tag" }
