@@ -54,4 +54,8 @@ dsh plugin add dsh-whalefloat-helper
 
 ## 许可
 
-MIT。浮窗本身与角色素材的授权另见 [WhaleFloat 仓库](https://github.com/tigrisheep/DeepSeek-Balance-Whale-Widget)。
+MIT。浮窗本身与角色素材的授权另见 [WhaleFloat 仓库](https://github.com/tigrisheep/whalefloat)。
+
+## Windows（2.2.0-preview 起）
+
+插件本身与系统无关：DSH 跑在 Windows 上时，文件通道照常工作。Win32 托盘程序 `WhaleFloatWin.exe` 免安装、从 Release 下载即可，胶囊悬浮输入框写出的新对话同样落到 `~/.dsh/.whalefloat-reply.json`，由插件认领；插件详情页的「安装小鲸鱼」按钮只对 macOS 有效。
