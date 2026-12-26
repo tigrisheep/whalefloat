@@ -84,11 +84,17 @@ cp "$HERE/ai.dsh.whalefloat.plist" "$DEST/Contents/Resources/launchagent.plist"
 # 构建时从这份源码拷进包里；运行时优先用包内那份，找不到才回退到
 # 工作区路径（见 DSHLauncher.scriptPath）。所以这台开发机上路径写死没关系，
 # 打出来的包不依赖它 —— 换台机器照样能跑。
-LAUNCHER_SRC="$HOME/dsh-workspace/.dsh/skills/dsh-launcher/scripts/dsh-launcher.sh"
-if [ -f "$LAUNCHER_SRC" ]; then
-  cp "$LAUNCHER_SRC" "$DEST/Contents/Resources/dsh-launcher.sh"
-  echo "  内置启动器：dsh-launcher.sh"
-fi
+# 2.1.0 起仓库自带一份（tools/dsh-launcher.sh）—— 云构建/换机器时
+# 没有开发机上的工作区路径，只靠 $HOME 路径会静默漏掉启动器。
+for LAUNCHER_SRC in \
+  "$HERE/tools/dsh-launcher.sh" \
+  "$HOME/dsh-workspace/.dsh/skills/dsh-launcher/scripts/dsh-launcher.sh"; do
+  if [ -f "$LAUNCHER_SRC" ]; then
+    cp "$LAUNCHER_SRC" "$DEST/Contents/Resources/dsh-launcher.sh"
+    echo "  内置启动器：dsh-launcher.sh（$LAUNCHER_SRC）"
+    break
+  fi
+done
 
 # 内置「中介」插件 —— 它们挂在 DSH 上采集事件，本程序读文件。
 #

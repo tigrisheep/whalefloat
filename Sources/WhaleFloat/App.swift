@@ -1381,7 +1381,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSWorkspace.shared.open(url)
             return
         }
-        if let url = URL(string: "https://github.com/tigriyang/DeepSeek-Balance-Whale-Widget/blob/main/NOTICE-ASSETS.md") {
+        if let url = URL(string: "https://github.com/tigrisheep/whalefloat/blob/main/NOTICE-ASSETS.md") {
             NSWorkspace.shared.open(url)
         }
     }

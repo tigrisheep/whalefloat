@@ -566,10 +566,11 @@ async function startNewSession(sc, sessions, text, workspaces, ctx, imagePath) {
 	}
 }
 
-/** 往 /tmp 追加一行诊断。失败就算了，不能因为写日志把宿主搞挂。 */
+/** 往系统临时目录追加一行诊断（macOS 是 /tmp，Windows 是 %TEMP%）。失败就算了，不能因为写日志把宿主搞挂。 */
+const LOG_PATH = path.join(os.tmpdir(), "whalefloat-helper.log");
 function log(msg) {
 	try {
-		fs.appendFileSync("/tmp/whalefloat-helper.log",
+		fs.appendFileSync(LOG_PATH,
 			new Date().toISOString() + " " + msg + "\n");
 	} catch {
 		/* 无妨 */

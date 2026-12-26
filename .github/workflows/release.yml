@@ -1,0 +1,117 @@
+# 云构建与发版
+#
+# 本机不一定是 macOS：打 dmg、重签、内嵌 app 到插件都由 macos-26 runner 完成。
+# 触发：
+#   · 推送 v* tag → 构建并创建 GitHub Release（含版本号后缀的 tag 自动标为 pre-release）
+#   · 手动 workflow_dispatch → 只构建并留 artifact，不发版
+#
+# 顺序很重要：make-dmg.sh 用 RELEASE=1 + STAGE_DIR 组装 ad-hoc app，
+# 顺手把同版本的 WhaleFloat.app.tar.gz / version.txt 写进插件资源目录，
+# 再把 app 打进 DMG —— 插件里嵌的安装包与 DMG 必须是同一次构建。
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-26
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Check version consistency
+        id: ver
+        run: |
+          set -euo pipefail
+          APP_VERSION=$(grep -rhoE 'static let version = "[^"]+"' Sources/WhaleFloat \
+            | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          PKG_VERSION=$(node -p "require('./plugins/dsh-whalefloat-helper/package.json').version")
+          echo "app=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "pkg=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+          echo "app version:  $APP_VERSION"
+          echo "plugin version: $PKG_VERSION"
+          [ -n "$APP_VERSION" ] && [ "$APP_VERSION" != "0.1.0" ] || { echo "::error::读不到 AppInfo.swift 的版本号"; exit 1; }
+          [ "$APP_VERSION" = "$PKG_VERSION" ] || { echo "::error::app $APP_VERSION 与插件 $PKG_VERSION 不一致"; exit 1; }
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME#v}"
+            [ "$TAG" = "$APP_VERSION" ] || { echo "::error::tag $TAG 与源码版本 $APP_VERSION 不一致"; exit 1; }
+          fi
+
+      - name: Build DMG and embed app into plugin
+        run: bash make-dmg.sh
+
+      - name: Verify build outputs
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.app }}"
+          ls -lh dist/
+          test -f "dist/WhaleFloat-${V}.dmg"
+          test -f "dist/WhaleFloat.dmg"
+          # 插件内嵌包的版本必须与源码一致（build-app.sh 自检失败会中途退出）
+          test "$(cat plugins/dsh-whalefloat-helper/assets/version.txt)" = "$V"
+          # 解包确认 Info.plist 的版本
+          T="$(mktemp -d)"
+          tar -xzf plugins/dsh-whalefloat-helper/assets/WhaleFloat.app.tar.gz -C "$T"
+          GOT="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$T/WhaleFloat.app/Contents/Info.plist")"
+          test "$GOT" = "$V" || { echo "::error::内嵌 app 版本 $GOT != $V"; exit 1; }
+          codesign --verify --deep --strict "$T/WhaleFloat.app"
+          echo "内嵌 app ${GOT} 校验通过"
+
+      - name: Pack plugin tarball
+        run: |
+          cd plugins/dsh-whalefloat-helper
+          npm pack --pack-destination ../../dist
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: whalefloat-${{ steps.ver.outputs.app }}
+          path: |
+            dist/*.dmg
+            dist/*.tgz
+
+      - name: Publish plugin to npm
+        if: startsWith(github.ref, 'refs/tags/v') && env.NPM_TOKEN != ''
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.app }}"
+          npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+          if [ "$V" != "${V%%-*}" ]; then TAG=preview; else TAG=latest; fi
+          npm publish "dist/dsh-whalefloat-helper-${V}.tgz" --access public --tag "$TAG"
+          echo "已发布 dsh-whalefloat-helper@${V}（dist-tag: $TAG）"
+
+      - name: Skip npm publish note
+        if: startsWith(github.ref, 'refs/tags/v') && env.NPM_TOKEN == ''
+        run: echo "::notice::未配置 NPM_TOKEN secret，跳过 npm 发布；tgz 已作为 artifact 与 Release 附件留存"
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.app }}"
+          TAG="$GITHUB_REF_NAME"
+          # 不用 bash 数组：macOS runner 的 /bin/bash 仍是 3.2，空数组 + set -u 会报错
+          EXTRA=""
+          case "$V" in *-*) EXTRA="--prerelease" ;; esac
+          NOTES="--generate-notes"
+          if [ -f "docs/releases/${TAG}.md" ]; then NOTES="--notes-file docs/releases/${TAG}.md"; fi
+          gh release create "$TAG" \
+            "dist/WhaleFloat-${V}.dmg" dist/WhaleFloat.dmg \
+            "dist/dsh-whalefloat-helper-${V}.tgz" \
+            --title "WhaleFloat ${V}" \
+            --verify-tag $EXTRA $NOTES

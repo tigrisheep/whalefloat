@@ -13,7 +13,7 @@
 ```bash
 # 1. 下载 dmg（或从 Release 页面点下载）
 curl -L -o /tmp/WhaleFloat.dmg \
-  https://github.com/tigriyang/DeepSeek-Balance-Whale-Widget/releases/latest/download/WhaleFloat.dmg
+  https://github.com/tigrisheep/whalefloat/releases/latest/download/WhaleFloat.dmg
 
 # 2. 挂载并拷进应用程序目录
 hdiutil attach /tmp/WhaleFloat.dmg -nobrowse
@@ -48,7 +48,7 @@ open -a WhaleFloat
 
 1. 下载最新安装包：
    curl -L -o /tmp/WhaleFloat.dmg \
-     https://github.com/tigriyang/DeepSeek-Balance-Whale-Widget/releases/latest/download/WhaleFloat.dmg
+     https://github.com/tigrisheep/whalefloat/releases/latest/download/WhaleFloat.dmg
 
 2. 挂载：hdiutil attach /tmp/WhaleFloat.dmg -nobrowse
    记下挂载点（通常是 /Volumes/小鲸鱼）
@@ -112,7 +112,17 @@ open -a WhaleFloat --args --analysis   # 启动并直接打开用量窗口
 
 ---
 ## 二、功能
-初次安装时，随包会携带一个 whalefloat-helper 插件，后台自动注册安装，用来取得 DSH 会话里的信息。
+
+功能由两部分组成：桌面浮窗 **WhaleFloat.app**，和挂在 DSH 上的中介插件 **`dsh-whalefloat-helper`**。
+从 2.1.0 起安装方向是「先在插件市场装插件，再在插件详情页点一下装 app」，app 里不再自带插件。
+
+### 2.1.0：2.x 版本线起点
+
+0.2.3 之后进入 2.x 编号：**2.1.0 是正式版**（内容即 0.2.3 的全部功能，另加独立的构建、发版与插件市场上架流程）。
+
+- `HostTarget`：菜单「连接 DSH」可在 自动 / 网页版（npm 版 `dsh web`）/ 桌面版 之间切换，重启后仍生效。
+- 插件在 profile 里认领自己的消息（`owns()`），网页版与桌面版同时开着也不会一次点出新两个会话。
+- 插件内部嵌着同版本 app 的安装包（由发布构建生成，版本与源码一致）。
 
 ### 0.2.0 新的三件事
 
@@ -303,7 +313,7 @@ swift tools/make-gif.swift sprite 精灵图.png 输出.gif --cols 4 --fps 8 --tr
 
 ![分析页](docs/images/analysis.png)
 
-## 三、架构与 fork 关系
+## 三、架构与来历
 
 ### 3.1 各功能组成
 
@@ -354,32 +364,28 @@ WhaleFloat.app                Swift 6 + AppKit 原生程序
 所有跨进程通信都是**文件**，没有 socket，没有 XPC。
 调试时 `cat` 一下就看得见。
 
-### 3.3溯源
+### 3.3 来历与致谢
 
-**本仓库是 [MeteorNOX/DeepSeek-Balance-Whale-Widget](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget)
-的 fork，一次移植，不是重写。
+**WhaleFloat 是独立项目。** 它最早从
+[MeteorNOX/DeepSeek-Balance-Whale-Widget](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget)
+fork 出来做 macOS 移植；自 2026-12 起以独立仓库 `tigrisheep/whalefloat` 维护：
+不再把上游当成依赖，不跟踪、不合并上游提交，也不再保留上游的分支。
+GitHub 上的 fork 关系是平台强制的归属痕迹，不是协作方式；维护规则见
+[docs/upstream-policy.md](docs/upstream-policy.md)。
 
-| | 上游 | 本项目 |
+| | 上游（灵感来源） | 本项目 |
 |---|---|---|
-| 形态 | DSH 网页插件 | 独立 macOS 程序 |
-| 语言 | JavaScript | Swift + AppKit |
+| 形态 | DSH 网页插件 | 独立桌面程序（macOS / Win32） |
+| 语言 | JavaScript | Swift + AppKit；Win32 侧 Rust |
 | idea / 交互设计 / 美术素材 | **原创** | **继承自上游** |
 | 代码 | —— | 按 Swift 重写，无 JS 复用 |
 | 账本格式 | —— | **保持兼容**，历史数据无需转换 |
 
-为什么保留 fork 关系：角色立绘、音效、交互节奏都来自上游，
-这是做这次移植的前提。用 fork 而不是另建仓库，是为了让这份继承
-关系在 GitHub 上始终可见 —— **语言变了，源头没变**。
+角色立绘、音效、交互节奏都来自上游，这是做这次移植的前提 —— **语言变了，源头没变**。
 
-**暂时保持依附，不独立成另一个项目**：上游负责网页插件，这边负责 macOS 应用；
-不整仓 merge/rebase，只按需移植界面与交互修复。能在上游插件侧解决的改动
-（界面 bug、交互节奏）回上游；只有 Swift 原生组件留在这边，避免重复实现。
-规则写在 [docs/upstream-policy.md](docs/upstream-policy.md)，
-`tools/upstream-review.sh` 用来定期列出上游相关提交。
-
-上游的 JS 实现已从本分支移除。现在仓库里是移植后的 Swift 代码，
-外加一个挂在 DSH 进程里的中介插件 `plugins/dsh-whalefloat-helper`（JS），
-两者之间只通过 `~/.dsh` 下的几个 JSON 文件通信。
+上游的 JS 实现不在本仓库。现在仓库里是 Swift 桌面程序、挂 DSH 的
+中介插件 `plugins/dsh-whalefloat-helper`（JS），以及 Win32 侧组件；
+它们之间只通过 `~/.dsh` 下的几个 JSON 文件通信。
 
 ### 素材商店/创意工坊
 
@@ -510,5 +516,5 @@ TCC 认证书身份，用同一张证书反复重建不会重置；`make-dmg.sh`
 
 ## 名称
 
-**WhaleFloat** 是本项目的名称，首次公开发布于 2026 年。
+**WhaleFloat** 是本项目的名称，仓库名 `whalefloat`，首次公开发布于 2026 年。
 时间证据可见本仓库的提交历史（每条都带时间戳与作者）。
