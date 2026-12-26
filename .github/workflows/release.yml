@@ -35,8 +35,9 @@ jobs:
           set -euo pipefail
           # NOTICE-ASSETS.md：角色图 / 音效 / 图标不入库，但 DMG 一直随包分发。
           # 本机构建直接从工作目录拷贝；云构建是干净检出，没有这些文件，
-          # 于是从「素材不入库」那次提交（5842861）的父提交取回同一批文件。
-          SRC=822731893cc56e4d803af6be2284df87de9e4dc7
+          # 于是从「素材不入库」那次提交（bc3fd60）的父提交取回同一批文件
+          # （历史经 filter 重写，旧提交号 5842861^ / 82273189 不在远端）。
+          SRC=3d56dfbe646e0fddf102fc0bc4c32f367eb61058
           for f in AppIcon.icns DSniang02.png DSniang1.png press-down.mp3 press-up.mp3 role-clean.png; do
             git show "${SRC}:Resources/${f}" > "Resources/${f}"
           done
