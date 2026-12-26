@@ -91,7 +91,7 @@ for LAUNCHER_SRC in \
   "$HOME/dsh-workspace/.dsh/skills/dsh-launcher/scripts/dsh-launcher.sh"; do
   if [ -f "$LAUNCHER_SRC" ]; then
     cp "$LAUNCHER_SRC" "$DEST/Contents/Resources/dsh-launcher.sh"
-    echo "  内置启动器：dsh-launcher.sh（$LAUNCHER_SRC）"
+    echo "  内置启动器：dsh-launcher.sh（${LAUNCHER_SRC}）"
     break
   fi
 done
@@ -174,7 +174,7 @@ if [ "${RELEASE:-0}" = "1" ]; then
     codesign --force --deep --sign - "$DEST" 2>&1 | tail -1 \
         || echo "（签名跳过，本地运行不受影响）"
 elif security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_ID"; then
-    echo "▸ 签名（本地构建：$SIGN_ID）…"
+    echo "▸ 签名（本地构建：${SIGN_ID}）…"
     codesign --force --deep --sign "$SIGN_ID" "$DEST" 2>&1 | tail -1 \
         || echo "（签名失败，回退 ad-hoc）"
 else
