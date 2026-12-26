@@ -309,6 +309,16 @@ swift tools/make-gif.swift sprite 精灵图.png 输出.gif --cols 4 --fps 8 --tr
 
 要求模型能看图（本机 profile 里 `deepseek-flash` 已声明 image 输入）。中介会先查一下模型能力，不能看图就退回「图片在 <路径>」的文字说明，不会把整轮请求弄失败。DSH 没在跑时先把 DSH 拉起来（不弹浏览器），等它能收消息再递。
 
+### Win32 悬浮输入（2.2.0-preview 起）
+
+Windows 上使用单文件 `WhaleFloatWin.exe`（免安装）：常驻任务栏通知区域，**左键单击鲸鱼图标** →
+屏幕底部居中弹出跑道型（胶囊圆角）悬浮输入框，回车把这句话作为「新的对话」交给 DSH，Esc 或失焦收起；
+右键菜单可「打开 DSH」或退出。目标选择沿用同一套规则（读 `~/.dsh/whalefloat.json` 的 `hostTarget`）。
+Windows 11 首次运行的托盘图标可能在 `^` 隐藏区里，点开后拖到任务栏即可。
+
+下载：`https://github.com/tigrisheep/whalefloat/releases/latest/download/WhaleFloatWin.exe`（预览版）。
+细节、接口层与自测见 [win32/README.md](win32/README.md)。
+
 ### 分析窗口
 
 ![分析页](docs/images/analysis.png)
@@ -346,7 +356,11 @@ WhaleFloat.app                Swift 6 + AppKit 原生程序
 └── TouchReaction.swift   摸摸头反应
 
 外部：
-└── dsh-whalefloat-helper  DSH 插件：等待状态 / 每轮消耗 / 系统通知 / 拖图解题
+├── dsh-whalefloat-helper  DSH 插件：等待状态 / 每轮消耗 / 系统通知 / 拖图解题
+└── win32/                 Win32 组件（Rust，零第三方依赖）
+    ├── src/dsh.rs         与平台无关的 DSH 文件通道适配（hostTarget / reply 投递）
+    ├── src/win32.rs       Win32 FFI：托盘、胶囊窗口、菜单、GDI
+    └── src/main.rs        托盘图标 + 跑道型悬浮输入框 → 新的对话
 ```
 
 

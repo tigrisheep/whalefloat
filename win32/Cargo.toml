@@ -1,0 +1,21 @@
+[package]
+name = "whalefloat-win"
+version = "2.2.0-preview"
+edition = "2021"
+description = "WhaleFloat 的 Win32 适配层：托盘图标 + 跑道型悬浮输入框，回车开一轮新的 DSH 对话"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "WhaleFloatWin"
+path = "src/main.rs"
+
+[dependencies]
+# 无第三方依赖：Win32 绑定在 src/win32.rs 里手写，构建不需要联网拉 crate。
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
+codegen-units = 1

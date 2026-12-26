@@ -28,3 +28,5 @@ Resources/*.icns
 # 本地配置与账本（含个人数据）
 whalefloat.json
 *.log
+# Win32 组件构建产物
+win32/target/
