@@ -26,6 +26,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        # fetch-depth: 0 —— 下面要从历史提交里取回不入库的素材文件
+        with:
+          fetch-depth: 0
+
+      - name: Restore bundled art assets from git history
+        run: |
+          set -euo pipefail
+          # NOTICE-ASSETS.md：角色图 / 音效 / 图标不入库，但 DMG 一直随包分发。
+          # 本机构建直接从工作目录拷贝；云构建是干净检出，没有这些文件，
+          # 于是从「素材不入库」那次提交（5842861）的父提交取回同一批文件。
+          SRC=822731893cc56e4d803af6be2284df87de9e4dc7
+          for f in AppIcon.icns DSniang02.png DSniang1.png press-down.mp3 press-up.mp3 role-clean.png; do
+            git show "${SRC}:Resources/${f}" > "Resources/${f}"
+          done
+          ls -l Resources
 
       - name: Show toolchain
         run: |
@@ -68,7 +83,12 @@ jobs:
           GOT="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$T/WhaleFloat.app/Contents/Info.plist")"
           test "$GOT" = "$V" || { echo "::error::内嵌 app 版本 $GOT != $V"; exit 1; }
           codesign --verify --deep --strict "$T/WhaleFloat.app"
-          echo "内嵌 app ${GOT} 校验通过"
+          # 素材必须在包里：云构建曾经因为没有 Resources/ 下的图片和图标，
+          # 打出一个「只有状态栏图标」的残包却一路绿灯
+          for f in role-clean.png DSniang1.png DSniang02.png AppIcon.icns press-down.mp3 press-up.mp3; do
+            test -f "$T/WhaleFloat.app/Contents/Resources/$f" || { echo "::error::内嵌 app 缺少素材 $f"; exit 1; }
+          done
+          echo "内嵌 app ${GOT} 校验通过（含角色图/音效/图标）"
 
       - name: Pack plugin tarball
         run: |
