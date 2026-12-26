@@ -51,7 +51,7 @@ if [ -f "$PLIST_SRC" ]; then
   launchctl load -w "$PLIST_DST" 2>/dev/null
   say "  已注册：$LABEL"
 else
-  say "  ⚠ 缺少 $PLIST_SRC，跳过自启"
+  say "  ⚠ 缺少 ${PLIST_SRC}，跳过自启"
 fi
 
 # ── 启动 ────────────────────────────────────────────────────
